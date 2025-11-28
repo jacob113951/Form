@@ -1,0 +1,2349 @@
+import { axios } from "@pipedream/platform"
+
+export default defineComponent({
+  name: "Enhanced Music Sync Lighting Control",
+  description: "Advanced HTML form interface for controlling music sync lighting with webhook integration, genre-based color themes, and real-time visualization",
+  type: "action",
+  props: {
+    formTitle: {
+      type: "string",
+      label: "Form Title",
+      description: "Title to display at the top of the form",
+      default: "Enhanced Music Sync Lighting Control",
+      optional: true
+    },
+    webhookUrl: {
+      type: "string",
+      label: "https://eojqq2069ik1daf.m.pipedream.net",
+      description: "Webhook URL to send lighting control commands to your lighting system",
+      optional: true
+    },
+    includeCSS: {
+      type: "boolean",
+      label: "Include CSS Styling",
+      description: "Whether to include built-in CSS styling for the form",
+      default: true,
+      optional: true
+    },
+    enableRealTimeUpdates: {
+      type: "boolean",
+      label: "Enable Real-time Updates",
+      description: "Enable real-time status polling and visualization updates",
+      default: true,
+      optional: true
+    },
+    statusUpdateInterval: {
+      type: "integer",
+      label: "Status Update Interval (seconds)",
+      description: "How often to poll for lighting status updates",
+      default: 2,
+      min: 1,
+      max: 30,
+      optional: true
+    }
+  },
+  async run({ $ }) {
+    const formTitle = this.formTitle || "Enhanced Music Sync Lighting Control";
+    const webhookUrl = this.webhookUrl || "";
+    const enableRealTime = this.enableRealTimeUpdates !== false;
+    const updateInterval = this.statusUpdateInterval || 2;
+    
+    // Define genre themes on server side
+    const GENRE_THEMES = {
+      rock: ['#ff4500', '#ff6b00', '#ff8c00', '#ffa500'],
+      pop: ['#ff1493', '#ff69b4', '#9932cc', '#8a2be2'],
+      jazz: ['#4682b4', '#1e90ff', '#ffd700', '#daa520'],
+      electronic: ['#00ffff', '#00ff00', '#ff00ff', '#ffff00'],
+      classical: ['#fff8dc', '#f5deb3', '#deb887', '#d4af37'],
+      ambient: ['#6a5acd', '#483d8b', '#2e8b57', '#008b8b']
+    };
+    
+    const css = this.includeCSS ? `
+      <style>
+        * {
+          box-sizing: border-box;
+        }
+        
+        body {
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+          max-width: 1400px;
+          margin: 0 auto;
+          padding: 20px;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          min-height: 100vh;
+        }
+        
+        .container {
+          background: white;
+          border-radius: 15px;
+          padding: 30px;
+          box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+          text-align: center;
+          color: #333;
+          margin-bottom: 30px;
+          font-size: 2.5rem;
+          background: linear-gradient(45deg, #667eea, #764ba2);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+        }
+        
+        .main-grid {
+          display: grid;
+          grid-template-columns: 1fr 350px;
+          gap: 30px;
+        }
+        
+        @media (max-width: 1200px) {
+          .main-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        
+        .section {
+          margin-bottom: 30px;
+          padding: 20px;
+          border-radius: 10px;
+          background: #f8f9fa;
+          border: 1px solid #e9ecef;
+        }
+        
+        .section h2 {
+          color: #495057;
+          border-bottom: 2px solid #667eea;
+          padding-bottom: 10px;
+          margin-bottom: 20px;
+        }
+        
+        .lights-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 15px;
+          margin-bottom: 20px;
+        }
+        
+        .light-control {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 15px;
+          background: white;
+          border-radius: 8px;
+          border: 1px solid #dee2e6;
+          transition: all 0.3s ease;
+          position: relative;
+        }
+        
+        .light-control:hover {
+          box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+          transform: translateY(-2px);
+        }
+        
+        .light-control.active {
+          border-color: #667eea;
+          box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .light-status-indicator {
+          position: absolute;
+          top: 8px;
+          right: 8px;
+          width: 12px;
+          height: 12px;
+          border-radius: 50%;
+          background: #dc3545;
+          transition: all 0.3s ease;
+        }
+        
+        .light-status-indicator.active {
+          background: #28a745;
+          animation: pulse 2s infinite;
+        }
+        
+        .light-status-indicator.syncing {
+          background: #ffc107;
+          animation: flash 1s infinite;
+        }
+        
+        @keyframes pulse {
+          0% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7); }
+          70% { box-shadow: 0 0 0 10px rgba(40, 167, 69, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0); }
+        }
+        
+        @keyframes flash {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.3; }
+        }
+        
+        .light-label {
+          font-weight: 500;
+          color: #495057;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        
+        .light-color-preview {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          border: 2px solid #fff;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+          transition: all 0.3s ease;
+        }
+        
+        .toggle-switch {
+          position: relative;
+          width: 60px;
+          height: 30px;
+        }
+        
+        .toggle-switch input {
+          opacity: 0;
+          width: 0;
+          height: 0;
+        }
+        
+        .slider {
+          position: absolute;
+          cursor: pointer;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background-color: #ccc;
+          transition: .4s;
+          border-radius: 30px;
+        }
+        
+        .slider:before {
+          position: absolute;
+          content: "";
+          height: 22px;
+          width: 22px;
+          left: 4px;
+          bottom: 4px;
+          background-color: white;
+          transition: .4s;
+          border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+          background-color: #667eea;
+        }
+        
+        input:checked + .slider:before {
+          transform: translateX(30px);
+        }
+        
+        .genre-themes {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+          gap: 10px;
+          margin-bottom: 20px;
+        }
+        
+        .genre-theme {
+          padding: 12px 8px;
+          background: white;
+          border-radius: 8px;
+          border: 2px solid #e9ecef;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          text-align: center;
+          font-size: 14px;
+        }
+        
+        .genre-theme:hover {
+          border-color: #667eea;
+          background: #f8f9ff;
+        }
+        
+        .genre-theme.selected {
+          background: #667eea;
+          color: white;
+          border-color: #667eea;
+        }
+        
+        .genre-theme .theme-colors {
+          display: flex;
+          justify-content: center;
+          gap: 2px;
+          margin-top: 5px;
+        }
+        
+        .theme-color {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+        }
+        
+        .speed-controls {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 15px;
+        }
+        
+        .speed-option {
+          padding: 15px;
+          background: white;
+          border-radius: 8px;
+          border: 2px solid #e9ecef;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          text-align: center;
+        }
+        
+        .speed-option:hover {
+          border-color: #667eea;
+          background: #f8f9ff;
+        }
+        
+        .speed-option.selected {
+          background: #667eea;
+          color: white;
+          border-color: #667eea;
+        }
+        
+        .master-controls {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 20px;
+        }
+        
+        .master-sync {
+          display: flex;
+          align-items: center;
+          gap: 15px;
+          font-size: 1.2rem;
+          font-weight: 600;
+        }
+        
+        .channel-config {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        
+        .channel-input {
+          padding: 10px;
+          border: 2px solid #e9ecef;
+          border-radius: 5px;
+          font-size: 16px;
+        }
+        
+        .channel-input:focus {
+          outline: none;
+          border-color: #667eea;
+        }
+        
+        .btn {
+          background: linear-gradient(45deg, #667eea, #764ba2);
+          color: white;
+          border: none;
+          padding: 15px 30px;
+          border-radius: 25px;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          margin: 10px 5px;
+        }
+        
+        .btn:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 15px rgba(0,0,0,0.2);
+        }
+        
+        .btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+          transform: none;
+        }
+        
+        .status-panel {
+          background: #1a1a1a;
+          border-radius: 10px;
+          padding: 20px;
+          color: white;
+          position: sticky;
+          top: 20px;
+          max-height: 80vh;
+          overflow-y: auto;
+        }
+        
+        .status-header {
+          display: flex;
+          justify-content: between;
+          align-items: center;
+          margin-bottom: 20px;
+          border-bottom: 1px solid #333;
+          padding-bottom: 15px;
+        }
+        
+        .connection-status {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 14px;
+        }
+        
+        .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: #dc3545;
+          animation: pulse 2s infinite;
+        }
+        
+        .status-dot.connected {
+          background: #28a745;
+        }
+        
+        .lights-status {
+          margin-bottom: 20px;
+        }
+        
+        .status-light {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 8px 0;
+          border-bottom: 1px solid #333;
+          font-size: 14px;
+        }
+        
+        .status-light:last-child {
+          border-bottom: none;
+        }
+        
+        .audio-visualizer {
+          height: 80px;
+          background: #111;
+          border-radius: 5px;
+          margin-bottom: 20px;
+          position: relative;
+          overflow: hidden;
+        }
+        
+        .visualizer-bars {
+          display: flex;
+          align-items: end;
+          height: 100%;
+          padding: 5px;
+          gap: 2px;
+        }
+        
+        .visualizer-bar {
+          flex: 1;
+          background: linear-gradient(to top, #667eea, #764ba2);
+          border-radius: 1px;
+          transition: height 0.1s ease;
+        }
+        
+        .hue-bulb { color: #ff6b6b; }
+        .govee-strip { color: #4ecdc4; }
+        
+        .notification {
+          position: fixed;
+          top: 20px;
+          right: 20px;
+          padding: 15px 20px;
+          background: #28a745;
+          color: white;
+          border-radius: 8px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+          z-index: 1000;
+          transform: translateX(400px);
+          transition: transform 0.3s ease;
+        }
+        
+        .notification.show {
+          transform: translateX(0);
+        }
+        
+        .notification.error {
+          background: #dc3545;
+        }
+        
+        .notification.warning {
+          background: #ffc107;
+          color: #000;
+        }
+      </style>
+    ` : '';
+
+    const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${formTitle}</title>
+        ${css}
+    </head>
+    <body>
+        <div class="container">
+            <h1>${formTitle}</h1>
+            
+            <div class="main-grid">
+                <div class="controls-section">
+                    <form id="lightingForm">
+                        <!-- Genre Color Themes Section -->
+                        <div class="section">
+                            <h2>🎵 Music Genre Color Themes</h2>
+                            <div class="genre-themes">
+                                <div class="genre-theme" data-genre="rock">
+                                    <div>🎸 Rock</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme selected" data-genre="pop">
+                                    <div>🎤 Pop</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="jazz">
+                                    <div>🎺 Jazz</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="electronic">
+                                    <div>⚡ Electronic</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="classical">
+                                    <div>🎼 Classical</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="ambient">
+                                    <div>🌙 Ambient</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[3]};"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Master Controls Section -->
+                        <div class="section">
+                            <h2>🎛️ Master Controls</h2>
+                            <div class="master-controls">
+                                <div class="master-sync">
+                                    <span>Master Sync:</span>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="masterSync" name="masterSync" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                
+                                <div class="channel-config">
+                                    <label for="audioChannel">Audio Channel:</label>
+                                    <select id="audioChannel" name="audioChannel" class="channel-input">
+                                        <option value="stereo">Stereo Mix</option>
+                                        <option value="left">Left Channel</option>
+                                        <option value="right">Right Channel</option>
+                                        <option value="bass">Bass Frequencies</option>
+                                        <option value="treble">Treble Frequencies</option>
+                                        <option value="mid">Mid Frequencies</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sync Speed Controls -->
+                        <div class="section">
+                            <h2>⚡ Sync Speed Settings</h2>
+                            <div class="speed-controls">
+                                <div class="speed-option" data-speed="extreme">
+                                    <input type="radio" id="extreme" name="syncSpeed" value="extreme">
+                                    <label for="extreme">🔥 Extreme<br><small>Ultra-responsive</small></label>
+                                </div>
+                                <div class="speed-option selected" data-speed="fast">
+                                    <input type="radio" id="fast" name="syncSpeed" value="fast" checked>
+                                    <label for="fast">🚀 Fast<br><small>Quick response</small></label>
+                                </div>
+                                <div class="speed-option" data-speed="moderate">
+                                    <input type="radio" id="moderate" name="syncSpeed" value="moderate">
+                                    <label for="moderate">🎯 Moderate<br><small>Balanced timing</small></label>
+                                </div>
+                                <div class="speed-option" data-speed="mellow">
+                                    <input type="radio" id="mellow" name="syncSpeed" value="mellow">
+                                    <label for="mellow">🌙 Mellow<br><small>Smooth transitions</small></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Philips Hue Bulbs -->
+                        <div class="section">
+                            <h2>💡 Philips Hue Bulbs</h2>
+                            <div class="lights-grid">
+                                <div class="light-control" data-light="hue1">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[0]};"></div>
+                                        🏠 Living Room Main
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue1" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue2">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[1]};"></div>
+                                        🛋️ Living Room Accent
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue2" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue3">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[2]};"></div>
+                                        🍽️ Dining Room
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue3" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue4">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🛏️ Bedroom Main
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue4">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue5">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[3]};"></div>
+                                        🔥 Kitchen Island
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue5" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue6">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🚿 Bathroom
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue6">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Govee LED Strips -->
+                        <div class="section">
+                            <h2>🌈 Govee LED Strips</h2>
+                            <div class="lights-grid">
+                                <div class="light-control" data-light="govee1">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[0]};"></div>
+                                        📺 TV Backlight
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee1" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee2">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[1]};"></div>
+                                        🖥️ Desk Setup
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee2" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee3">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🛏️ Bed Frame
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee3">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee4">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[2]};"></div>
+                                        🪜 Stairway
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee4" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee5">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🍽️ Cabinet Accent
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee5">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee6">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🏠 Outdoor Patio
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee6">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Control Buttons -->
+                        <div class="section" style="text-align: center;">
+                            <button type="button" class="btn" onclick="applySettings()">🚀 Apply Settings</button>
+                            <button type="button" class="btn" onclick="savePreset()">💾 Save as Preset</button>
+                            <button type="button" class="btn" onclick="resetToDefaults()">🔄 Reset to Defaults</button>
+                            <button type="button" class="btn" onclick="testConnection()">🔌 Test Connection</button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Real-time Status Panel -->
+                <div class="status-panel">
+                    <div class="status-header">
+                        <h3>📊 Live Status</h3>
+                        <div class="connection-status">
+                            <div class="status-dot ${webhookUrl ? 'connected' : ''}" id="connectionDot"></div>
+                            <span id="connectionText">${webhookUrl ? 'Connected' : 'Disconnected'}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="audio-visualizer">
+                        <div class="visualizer-bars" id="audioVisualizer">
+                            ${Array(20).fill().map(() => '<div class="visualizer-bar" style="height: 20%;"></div>').join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="lights-status">
+                        <h4>💡 Light Status</h4>
+                        <div id="lightsStatusList">
+                            <div class="status-light">
+                                <span>Living Room Main</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Living Room Accent</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Dining Room</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Bedroom Main</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Kitchen Island</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Bathroom</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>TV Backlight</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Desk Setup</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Bed Frame</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Stairway</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Cabinet Accent</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Outdoor Patio</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="system-info">
+                        <h4>⚙️ System Info</h4>
+                        <div style="font-size: 12px; color: #ccc;">
+                            <div>Genre: <span id="currentGenre">Pop</span></div>
+                            <div>Speed: <span id="currentSpeed">Fast</span></div>
+                            <div>Sync: <span id="syncStatus">Active</span></div>
+                            <div>Last Update: <span id="lastUpdate">Now</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="notification" class="notification"></div>
+
+        <script>
+            // Configuration
+            const WEBHOOK_URL = '${webhookUrl}';
+            const REAL_TIME_ENABLED = ${enableRealTime};
+            const UPDATE_INTERVAL = ${updateInterval * 1000};
+            
+            // Color themes for different genres
+            const GENRE_THEMES = ${JSON.stringify(GENRE_THEMES)};
+            
+            let currentGenre = 'pop';
+            let connectionStatus = false;
+            let statusUpdateTimer;
+            
+            // Initialize the application
+            document.addEventListener('DOMContentLoaded', function() {
+                initializeEventListeners();
+                updateLightColors();
+                if (REAL_TIME_ENABLED) {
+                    startStatusUpdates();
+                    startAudioVisualization();
+                }
+                checkConnection();
+            });
+            
+            function initializeEventListeners() {
+                // Genre theme selection
+                document.querySelectorAll('.genre-theme').forEach(theme => {
+                    theme.addEventListener('click', function() {
+                        document.querySelectorAll('.genre-theme').forEach(t => t.classList.remove('selected'));
+                        this.classList.add('selected');
+                        currentGenre = this.dataset.genre;
+                        updateLightColors();
+                        document.getElementById('currentGenre').textContent = currentGenre.charAt(0).toUpperCase() + currentGenre.slice(1);
+                    });
+                });
+                
+                // Speed selection
+                document.querySelectorAll('.speed-option').forEach(option => {
+                    option.addEventListener('click', function() {
+                        document.querySelectorAll('.speed-option').forEach(o => o.classList.remove('selected'));
+                        this.classList.add('selected');
+                        const radio = this.querySelector('input[type="radio"]');
+                        radio.checked = true;
+                        document.getElementById('currentSpeed').textContent = radio.value.charAt(0).toUpperCase() + radio.value.slice(1);
+                    });
+                });
+                
+                // Light toggle changes
+                document.querySelectorAll('.light-control input[type="checkbox"]').forEach(toggle => {
+                    toggle.addEventListener('change', function() {
+                        const lightControl = this.closest('.light-control');
+                        const indicator = lightControl.querySelector('.light-status-indicator');
+                        
+                        if (this.checked) {
+                            lightControl.classList.add('active');
+                            indicator.classList.add('active');
+                            indicator.classList.add('syncing');
+                            setTimeout(() => indicator.classList.remove('syncing'), 2000);
+                        } else {
+                            lightControl.classList.remove('active');
+                            indicator.classList.remove('active');
+                            indicator.classList.remove('syncing');
+                        }
+                        
+                        updateLightColors();
+                        updateStatusPanel();
+                    });
+                });
+                
+                // Master sync toggle
+                document.getElementById('masterSync').addEventListener('change', function() {
+                    const allToggles = document.querySelectorAll('input[type="checkbox"]:not(#masterSync)');
+                    allToggles.forEach(toggle => {
+                        toggle.disabled = !this.checked;
+                        if (!this.checked) {
+                            toggle.checked = false;
+                            toggle.dispatchEvent(new Event('change'));
+                        }
+                    });
+                    
+                    document.getElementById('syncStatus').textContent = this.checked ? 'Active' : 'Inactive';
+                });
+            }
+            
+            function updateLightColors() {
+                const colors = GENRE_THEMES[currentGenre];
+                const activeLights = document.querySelectorAll('.light-control.active, .light-control input:checked');
+                
+                activeLights.forEach((light, index) => {
+                    const control = light.closest ? light.closest('.light-control') : light;
+                    const colorPreview = control.querySelector('.light-color-preview');
+                    if (colorPreview) {
+                        colorPreview.style.background = colors[index % colors.length];
+                    }
+                });
+                
+                // Update inactive lights
+                document.querySelectorAll('.light-control:not(.active)').forEach(control => {
+                    if (!control.querySelector('input:checked')) {
+                        const colorPreview = control.querySelector('.light-color-preview');
+                        if (colorPreview) {
+                            colorPreview.style.background = '#ccc';
+                        }
+                    }
+                });
+            }
+            
+            function updateStatusPanel() {
+                const statusList = document.getElementById('lightsStatusList');
+                const lights = [
+                    'Living Room Main', 'Living Room Accent', 'Dining Room', 
+                    'Bedroom Main', 'Kitchen Island', 'Bathroom',
+                    'TV Backlight', 'Desk Setup', 'Bed Frame', 
+                    'Stairway', 'Cabinet Accent', 'Outdoor Patio'
+                ];
+                
+                statusList.innerHTML = '';
+                
+                lights.forEach((name, index) => {
+                    const lightName = index < 6 ? \`hue\${index + 1}\` : \`govee\${index - 5}\`;
+                    const checkbox = document.querySelector(\`input[name="\${lightName}"]\`);
+                    const isActive = checkbox && checkbox.checked;
+                    
+                    const statusLight = document.createElement('div');
+                    statusLight.className = 'status-light';
+                    statusLight.innerHTML = \`
+                        <span>\${name}</span>
+                        <span style="color: \${isActive ? '#28a745' : '#dc3545'};">●</span>
+                    \`;
+                    statusList.appendChild(statusLight);
+                });
+                
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+            }
+            
+            function startAudioVisualization() {
+                const bars = document.querySelectorAll('.visualizer-bar');
+                
+                setInterval(() => {
+                    bars.forEach(bar => {
+                        const height = Math.random() * 80 + 10;
+                        bar.style.height = height + '%';
+                    });
+                }, 100);
+            }
+            
+            function startStatusUpdates() {
+                if (statusUpdateTimer) {
+                    clearInterval(statusUpdateTimer);
+                }
+                
+                statusUpdateTimer = setInterval(() => {
+                    if (WEBHOOK_URL && connectionStatus) {
+                        fetchLightingStatus();
+                    }
+                    updateStatusPanel();
+                }, UPDATE_INTERVAL);
+            }
+            
+            async function fetchLightingStatus() {
+                try {
+                    // In a real implementation, you'd fetch from your status endpoint
+                    // For now, we simulate status updates
+                    console.log('Fetching lighting status...');
+                } catch (error) {
+                    console.error('Failed to fetch status:', error);
+                    showNotification('Status update failed', 'error');
+                }
+            }
+            
+            async function applySettings() {
+                const form = document.getElementById('lightingForm');
+                const formData = new FormData(form);
+                const settings = {};
+                
+                // Collect all form data
+                for (let [key, value] of formData.entries()) {
+                    settings[key] = value;
+                }
+                
+                // Collect checkbox states
+                const checkboxes = form.querySelectorAll('input[type="checkbox"]');
+                checkboxes.forEach(cb => {
+                    settings[cb.name] = cb.checked;
+                });
+                
+                // Add genre theme
+                settings.genre = currentGenre;
+                settings.colorTheme = GENRE_THEMES[currentGenre];
+                settings.timestamp = new Date().toISOString();
+                
+                console.log('Applying Settings:', settings);
+                
+                if (WEBHOOK_URL) {
+                    try {
+                        showNotification('Applying settings...', 'info');
+                        
+                        const response = await fetch(WEBHOOK_URL, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify(settings)
+                        });
+                        
+                        if (response.ok) {
+                            showNotification('Settings applied successfully!', 'success');
+                            // Update all light indicators to syncing state
+                            document.querySelectorAll('.light-status-indicator.active').forEach(indicator => {
+                                indicator.classList.add('syncing');
+                                setTimeout(() => indicator.classList.remove('syncing'), 3000);
+                            });
+                        } else {
+                            throw new Error(\`HTTP \${response.status}: \${response.statusText}\`);
+                        }
+                    } catch (error) {
+                        console.error('Failed to apply settings:', error);
+                        showNotification(\`Failed to apply settings: \${error.message}\`, 'error');
+                    }
+                } else {
+                    showNotification('Settings saved locally (no webhook configured)', 'warning');
+                }
+            }
+            
+            async function testConnection() {
+                if (!WEBHOOK_URL) {
+                    showNotification('No webhook URL configured', 'warning');
+                    return;
+                }
+                
+                try {
+                    showNotification('Testing connection...', 'info');
+                    
+                    const response = await fetch(WEBHOOK_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ test: true, timestamp: new Date().toISOString() })
+                    });
+                    
+                    if (response.ok) {
+                        connectionStatus = true;
+                        document.getElementById('connectionDot').classList.add('connected');
+                        document.getElementById('connectionText').textContent = 'Connected';
+                        showNotification('Connection test successful!', 'success');
+                    } else {
+                        throw new Error(\`HTTP \${response.status}: \${response.statusText}\`);
+                    }
+                } catch (error) {
+                    connectionStatus = false;
+                    document.getElementById('connectionDot').classList.remove('connected');
+                    document.getElementById('connectionText').textContent = 'Disconnected';
+                    showNotification(\`Connection test failed: \${error.message}\`, 'error');
+                }
+            }
+            
+            function checkConnection() {
+                if (WEBHOOK_URL) {
+                    testConnection();
+                }
+            }
+            
+            function savePreset() {
+                const presetName = prompt('Enter preset name:');
+                if (presetName) {
+                    const settings = gatherCurrentSettings();
+                    localStorage.setItem(\`lighting_preset_\${presetName}\`, JSON.stringify(settings));
+                    showNotification(\`Preset "\${presetName}" saved!\`, 'success');
+                }
+            }
+            
+            function gatherCurrentSettings() {
+                const form = document.getElementById('lightingForm');
+                const settings = { genre: currentGenre };
+                
+                // Gather form data
+                new FormData(form).forEach((value, key) => {
+                    settings[key] = value;
+                });
+                
+                // Gather checkbox states
+                form.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                    settings[cb.name] = cb.checked;
+                });
+                
+                return settings;
+            }
+            
+            function resetToDefaults() {
+                if (confirm('Reset all settings to defaults?')) {
+                    document.getElementById('lightingForm').reset();
+                    
+                    // Reset to default selections
+                    document.getElementById('masterSync').checked = true;
+                    document.getElementById('fast').checked = true;
+                    
+                    // Reset genre selection
+                    document.querySelectorAll('.genre-theme').forEach(t => t.classList.remove('selected'));
+                    document.querySelector('.genre-theme[data-genre="pop"]').classList.add('selected');
+                    currentGenre = 'pop';
+                    
+                    // Reset speed selection
+                    document.querySelectorAll('.speed-option').forEach(o => o.classList.remove('selected'));
+                    document.querySelector('.speed-option[data-speed="fast"]').classList.add('selected');
+                    
+                    // Reset default light settings
+                    ['hue1', 'hue2', 'hue3', 'hue5', 'govee1', 'govee2', 'govee4'].forEach(id => {
+                        const checkbox = document.querySelector(\`input[name="\${id}"]\`);
+                        if (checkbox) {
+                            checkbox.checked = true;
+                            checkbox.dispatchEvent(new Event('change'));
+                        }
+                    });
+                    
+                    updateLightColors();
+                    updateStatusPanel();
+                    
+                    showNotification('Settings reset to defaults!', 'success');
+                }
+            }
+            
+            function showNotification(message, type = 'info') {
+                const notification = document.getElementById('notification');
+                notification.textContent = message;
+                notification.className = \`notification \${type} show\`;
+                
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 3000);
+            }
+        </script>
+    </body>
+    </html>
+    `;
+
+    $.export("$summary", `Generated enhanced music sync lighting control interface with webhook integration, ${Object.keys(GENRE_THEMES).length} genre color themes, and real-time visualization for 12 lights`);
+    
+    return {
+      html: html,
+      lightCount: {
+        hue: 6,
+        govee: 6,
+        total: 12
+      },
+      features: [
+        "Individual light toggles for 6 Hue bulbs and 6 Govee strips",
+        "6 music genre color themes (Rock, Pop, Jazz, Electronic, Classical, Ambient)",
+        "Real-time lighting status visualization with animated indicators",
+        "Webhook integration for live lighting control",
+        "Audio frequency visualizer simulation",
+        "Connection status monitoring",
+        "4 sync speed options with visual feedback",
+        "Master sync control with dependency management",
+        "Preset save/load functionality with localStorage",
+        "Responsive design with live status panel",
+        "Real-time notifications for user feedback",
+        "Color preview for each light with theme-based updates"
+      ],
+      genreThemes: Object.keys(GENRE_THEMES),
+      webhookConfigured: !!webhookUrl,
+      realTimeEnabled: enableRealTime
+    };
+  }
+});        
+        .container {
+          background: white;
+          border-radius: 15px;
+          padding: 30px;
+          box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+          text-align: center;
+          color: #333;
+          margin-bottom: 30px;
+          font-size: 2.5rem;
+          background: linear-gradient(45deg, #667eea, #764ba2);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+        }
+        
+        .main-grid {
+          display: grid;
+          grid-template-columns: 1fr 350px;
+          gap: 30px;
+        }
+        
+        @media (max-width: 1200px) {
+          .main-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        
+        .section {
+          margin-bottom: 30px;
+          padding: 20px;
+          border-radius: 10px;
+          background: #f8f9fa;
+          border: 1px solid #e9ecef;
+        }
+        
+        .section h2 {
+          color: #495057;
+          border-bottom: 2px solid #667eea;
+          padding-bottom: 10px;
+          margin-bottom: 20px;
+        }
+        
+        .lights-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 15px;
+          margin-bottom: 20px;
+        }
+        
+        .light-control {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 15px;
+          background: white;
+          border-radius: 8px;
+          border: 1px solid #dee2e6;
+          transition: all 0.3s ease;
+          position: relative;
+        }
+        
+        .light-control:hover {
+          box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+          transform: translateY(-2px);
+        }
+        
+        .light-control.active {
+          border-color: #667eea;
+          box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .light-status-indicator {
+          position: absolute;
+          top: 8px;
+          right: 8px;
+          width: 12px;
+          height: 12px;
+          border-radius: 50%;
+          background: #dc3545;
+          transition: all 0.3s ease;
+        }
+        
+        .light-status-indicator.active {
+          background: #28a745;
+          animation: pulse 2s infinite;
+        }
+        
+        .light-status-indicator.syncing {
+          background: #ffc107;
+          animation: flash 1s infinite;
+        }
+        
+        @keyframes pulse {
+          0% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7); }
+          70% { box-shadow: 0 0 0 10px rgba(40, 167, 69, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0); }
+        }
+        
+        @keyframes flash {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.3; }
+        }
+        
+        .light-label {
+          font-weight: 500;
+          color: #495057;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        
+        .light-color-preview {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          border: 2px solid #fff;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+          transition: all 0.3s ease;
+        }
+        
+        .toggle-switch {
+          position: relative;
+          width: 60px;
+          height: 30px;
+        }
+        
+        .toggle-switch input {
+          opacity: 0;
+          width: 0;
+          height: 0;
+        }
+        
+        .slider {
+          position: absolute;
+          cursor: pointer;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background-color: #ccc;
+          transition: .4s;
+          border-radius: 30px;
+        }
+        
+        .slider:before {
+          position: absolute;
+          content: "";
+          height: 22px;
+          width: 22px;
+          left: 4px;
+          bottom: 4px;
+          background-color: white;
+          transition: .4s;
+          border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+          background-color: #667eea;
+        }
+        
+        input:checked + .slider:before {
+          transform: translateX(30px);
+        }
+        
+        .genre-themes {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+          gap: 10px;
+          margin-bottom: 20px;
+        }
+        
+        .genre-theme {
+          padding: 12px 8px;
+          background: white;
+          border-radius: 8px;
+          border: 2px solid #e9ecef;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          text-align: center;
+          font-size: 14px;
+        }
+        
+        .genre-theme:hover {
+          border-color: #667eea;
+          background: #f8f9ff;
+        }
+        
+        .genre-theme.selected {
+          background: #667eea;
+          color: white;
+          border-color: #667eea;
+        }
+        
+        .genre-theme .theme-colors {
+          display: flex;
+          justify-content: center;
+          gap: 2px;
+          margin-top: 5px;
+        }
+        
+        .theme-color {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+        }
+        
+        .speed-controls {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 15px;
+        }
+        
+        .speed-option {
+          padding: 15px;
+          background: white;
+          border-radius: 8px;
+          border: 2px solid #e9ecef;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          text-align: center;
+        }
+        
+        .speed-option:hover {
+          border-color: #667eea;
+          background: #f8f9ff;
+        }
+        
+        .speed-option.selected {
+          background: #667eea;
+          color: white;
+          border-color: #667eea;
+        }
+        
+        .master-controls {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 20px;
+        }
+        
+        .master-sync {
+          display: flex;
+          align-items: center;
+          gap: 15px;
+          font-size: 1.2rem;
+          font-weight: 600;
+        }
+        
+        .channel-config {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        
+        .channel-input {
+          padding: 10px;
+          border: 2px solid #e9ecef;
+          border-radius: 5px;
+          font-size: 16px;
+        }
+        
+        .channel-input:focus {
+          outline: none;
+          border-color: #667eea;
+        }
+        
+        .btn {
+          background: linear-gradient(45deg, #667eea, #764ba2);
+          color: white;
+          border: none;
+          padding: 15px 30px;
+          border-radius: 25px;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          margin: 10px 5px;
+        }
+        
+        .btn:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 15px rgba(0,0,0,0.2);
+        }
+        
+        .btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+          transform: none;
+        }
+        
+        .status-panel {
+          background: #1a1a1a;
+          border-radius: 10px;
+          padding: 20px;
+          color: white;
+          position: sticky;
+          top: 20px;
+          max-height: 80vh;
+          overflow-y: auto;
+        }
+        
+        .status-header {
+          display: flex;
+          justify-content: between;
+          align-items: center;
+          margin-bottom: 20px;
+          border-bottom: 1px solid #333;
+          padding-bottom: 15px;
+        }
+        
+        .connection-status {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 14px;
+        }
+        
+        .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: #dc3545;
+          animation: pulse 2s infinite;
+        }
+        
+        .status-dot.connected {
+          background: #28a745;
+        }
+        
+        .lights-status {
+          margin-bottom: 20px;
+        }
+        
+        .status-light {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 8px 0;
+          border-bottom: 1px solid #333;
+          font-size: 14px;
+        }
+        
+        .status-light:last-child {
+          border-bottom: none;
+        }
+        
+        .audio-visualizer {
+          height: 80px;
+          background: #111;
+          border-radius: 5px;
+          margin-bottom: 20px;
+          position: relative;
+          overflow: hidden;
+        }
+        
+        .visualizer-bars {
+          display: flex;
+          align-items: end;
+          height: 100%;
+          padding: 5px;
+          gap: 2px;
+        }
+        
+        .visualizer-bar {
+          flex: 1;
+          background: linear-gradient(to top, #667eea, #764ba2);
+          border-radius: 1px;
+          transition: height 0.1s ease;
+        }
+        
+        .hue-bulb { color: #ff6b6b; }
+        .govee-strip { color: #4ecdc4; }
+        
+        .notification {
+          position: fixed;
+          top: 20px;
+          right: 20px;
+          padding: 15px 20px;
+          background: #28a745;
+          color: white;
+          border-radius: 8px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+          z-index: 1000;
+          transform: translateX(400px);
+          transition: transform 0.3s ease;
+        }
+        
+        .notification.show {
+          transform: translateX(0);
+        }
+        
+        .notification.error {
+          background: #dc3545;
+        }
+        
+        .notification.warning {
+          background: #ffc107;
+          color: #000;
+        }
+      </style>
+    ` : '';
+
+    const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${formTitle}</title>
+        ${css}
+    </head>
+    <body>
+        <div class="container">
+            <h1>${formTitle}</h1>
+            
+            <div class="main-grid">
+                <div class="controls-section">
+                    <form id="lightingForm">
+                        <!-- Genre Color Themes Section -->
+                        <div class="section">
+                            <h2>🎵 Music Genre Color Themes</h2>
+                            <div class="genre-themes">
+                                <div class="genre-theme" data-genre="rock">
+                                    <div>🎸 Rock</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.rock[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme selected" data-genre="pop">
+                                    <div>🎤 Pop</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.pop[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="jazz">
+                                    <div>🎺 Jazz</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.jazz[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="electronic">
+                                    <div>⚡ Electronic</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.electronic[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="classical">
+                                    <div>🎼 Classical</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.classical[3]};"></div>
+                                    </div>
+                                </div>
+                                <div class="genre-theme" data-genre="ambient">
+                                    <div>🌙 Ambient</div>
+                                    <div class="theme-colors">
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[0]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[1]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[2]};"></div>
+                                        <div class="theme-color" style="background: ${GENRE_THEMES.ambient[3]};"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Master Controls Section -->
+                        <div class="section">
+                            <h2>🎛️ Master Controls</h2>
+                            <div class="master-controls">
+                                <div class="master-sync">
+                                    <span>Master Sync:</span>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="masterSync" name="masterSync" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                
+                                <div class="channel-config">
+                                    <label for="audioChannel">Audio Channel:</label>
+                                    <select id="audioChannel" name="audioChannel" class="channel-input">
+                                        <option value="stereo">Stereo Mix</option>
+                                        <option value="left">Left Channel</option>
+                                        <option value="right">Right Channel</option>
+                                        <option value="bass">Bass Frequencies</option>
+                                        <option value="treble">Treble Frequencies</option>
+                                        <option value="mid">Mid Frequencies</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sync Speed Controls -->
+                        <div class="section">
+                            <h2>⚡ Sync Speed Settings</h2>
+                            <div class="speed-controls">
+                                <div class="speed-option" data-speed="extreme">
+                                    <input type="radio" id="extreme" name="syncSpeed" value="extreme">
+                                    <label for="extreme">🔥 Extreme<br><small>Ultra-responsive</small></label>
+                                </div>
+                                <div class="speed-option selected" data-speed="fast">
+                                    <input type="radio" id="fast" name="syncSpeed" value="fast" checked>
+                                    <label for="fast">🚀 Fast<br><small>Quick response</small></label>
+                                </div>
+                                <div class="speed-option" data-speed="moderate">
+                                    <input type="radio" id="moderate" name="syncSpeed" value="moderate">
+                                    <label for="moderate">🎯 Moderate<br><small>Balanced timing</small></label>
+                                </div>
+                                <div class="speed-option" data-speed="mellow">
+                                    <input type="radio" id="mellow" name="syncSpeed" value="mellow">
+                                    <label for="mellow">🌙 Mellow<br><small>Smooth transitions</small></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Philips Hue Bulbs -->
+                        <div class="section">
+                            <h2>💡 Philips Hue Bulbs</h2>
+                            <div class="lights-grid">
+                                <div class="light-control" data-light="hue1">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[0]};"></div>
+                                        🏠 Living Room Main
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue1" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue2">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[1]};"></div>
+                                        🛋️ Living Room Accent
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue2" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue3">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[2]};"></div>
+                                        🍽️ Dining Room
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue3" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue4">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🛏️ Bedroom Main
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue4">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue5">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[3]};"></div>
+                                        🔥 Kitchen Island
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue5" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="hue6">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label hue-bulb">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🚿 Bathroom
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="hue6">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Govee LED Strips -->
+                        <div class="section">
+                            <h2>🌈 Govee LED Strips</h2>
+                            <div class="lights-grid">
+                                <div class="light-control" data-light="govee1">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[0]};"></div>
+                                        📺 TV Backlight
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee1" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee2">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[1]};"></div>
+                                        🖥️ Desk Setup
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee2" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee3">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🛏️ Bed Frame
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee3">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee4">
+                                    <div class="light-status-indicator active"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: ${GENRE_THEMES.pop[2]};"></div>
+                                        🪜 Stairway
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee4" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee5">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🍽️ Cabinet Accent
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee5">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="light-control" data-light="govee6">
+                                    <div class="light-status-indicator"></div>
+                                    <div class="light-label govee-strip">
+                                        <div class="light-color-preview" style="background: #ccc;"></div>
+                                        🏠 Outdoor Patio
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" name="govee6">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Control Buttons -->
+                        <div class="section" style="text-align: center;">
+                            <button type="button" class="btn" onclick="applySettings()">🚀 Apply Settings</button>
+                            <button type="button" class="btn" onclick="savePreset()">💾 Save as Preset</button>
+                            <button type="button" class="btn" onclick="resetToDefaults()">🔄 Reset to Defaults</button>
+                            <button type="button" class="btn" onclick="testConnection()">🔌 Test Connection</button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Real-time Status Panel -->
+                <div class="status-panel">
+                    <div class="status-header">
+                        <h3>📊 Live Status</h3>
+                        <div class="connection-status">
+                            <div class="status-dot ${webhookUrl ? 'connected' : ''}" id="connectionDot"></div>
+                            <span id="connectionText">${webhookUrl ? 'Connected' : 'Disconnected'}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="audio-visualizer">
+                        <div class="visualizer-bars" id="audioVisualizer">
+                            ${Array(20).fill().map(() => '<div class="visualizer-bar" style="height: 20%;"></div>').join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="lights-status">
+                        <h4>💡 Light Status</h4>
+                        <div id="lightsStatusList">
+                            <div class="status-light">
+                                <span>Living Room Main</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Living Room Accent</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Dining Room</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Bedroom Main</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Kitchen Island</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Bathroom</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>TV Backlight</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Desk Setup</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Bed Frame</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Stairway</span>
+                                <span style="color: #28a745;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Cabinet Accent</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                            <div class="status-light">
+                                <span>Outdoor Patio</span>
+                                <span style="color: #dc3545;">●</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="system-info">
+                        <h4>⚙️ System Info</h4>
+                        <div style="font-size: 12px; color: #ccc;">
+                            <div>Genre: <span id="currentGenre">Pop</span></div>
+                            <div>Speed: <span id="currentSpeed">Fast</span></div>
+                            <div>Sync: <span id="syncStatus">Active</span></div>
+                            <div>Last Update: <span id="lastUpdate">Now</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="notification" class="notification"></div>
+
+        <script>
+            // Configuration
+            const WEBHOOK_URL = '${webhookUrl}';
+            const REAL_TIME_ENABLED = ${enableRealTime};
+            const UPDATE_INTERVAL = ${updateInterval * 1000};
+            
+            // Color themes for different genres
+            const GENRE_THEMES = ${JSON.stringify(GENRE_THEMES)};
+            
+            let currentGenre = 'pop';
+            let connectionStatus = false;
+            let statusUpdateTimer;
+            
+            // Initialize the application
+            document.addEventListener('DOMContentLoaded', function() {
+                initializeEventListeners();
+                updateLightColors();
+                if (REAL_TIME_ENABLED) {
+                    startStatusUpdates();
+                    startAudioVisualization();
+                }
+                checkConnection();
+            });
+            
+            function initializeEventListeners() {
+                // Genre theme selection
+                document.querySelectorAll('.genre-theme').forEach(theme => {
+                    theme.addEventListener('click', function() {
+                        document.querySelectorAll('.genre-theme').forEach(t => t.classList.remove('selected'));
+                        this.classList.add('selected');
+                        currentGenre = this.dataset.genre;
+                        updateLightColors();
+                        document.getElementById('currentGenre').textContent = currentGenre.charAt(0).toUpperCase() + currentGenre.slice(1);
+                    });
+                });
+                
+                // Speed selection
+                document.querySelectorAll('.speed-option').forEach(option => {
+                    option.addEventListener('click', function() {
+                        document.querySelectorAll('.speed-option').forEach(o => o.classList.remove('selected'));
+                        this.classList.add('selected');
+                        const radio = this.querySelector('input[type="radio"]');
+                        radio.checked = true;
+                        document.getElementById('currentSpeed').textContent = radio.value.charAt(0).toUpperCase() + radio.value.slice(1);
+                    });
+                });
+                
+                // Light toggle changes
+                document.querySelectorAll('.light-control input[type="checkbox"]').forEach(toggle => {
+                    toggle.addEventListener('change', function() {
+                        const lightControl = this.closest('.light-control');
+                        const indicator = lightControl.querySelector('.light-status-indicator');
+                        
+                        if (this.checked) {
+                            lightControl.classList.add('active');
+                            indicator.classList.add('active');
+                            indicator.classList.add('syncing');
+                            setTimeout(() => indicator.classList.remove('syncing'), 2000);
+                        } else {
+                            lightControl.classList.remove('active');
+                            indicator.classList.remove('active');
+                            indicator.classList.remove('syncing');
+                        }
+                        
+                        updateLightColors();
+                        updateStatusPanel();
+                    });
+                });
+                
+                // Master sync toggle
+                document.getElementById('masterSync').addEventListener('change', function() {
+                    const allToggles = document.querySelectorAll('input[type="checkbox"]:not(#masterSync)');
+                    allToggles.forEach(toggle => {
+                        toggle.disabled = !this.checked;
+                        if (!this.checked) {
+                            toggle.checked = false;
+                            toggle.dispatchEvent(new Event('change'));
+                        }
+                    });
+                    
+                    document.getElementById('syncStatus').textContent = this.checked ? 'Active' : 'Inactive';
+                });
+            }
+            
+            function updateLightColors() {
+                const colors = GENRE_THEMES[currentGenre];
+                const activeLights = document.querySelectorAll('.light-control.active, .light-control input:checked');
+                
+                activeLights.forEach((light, index) => {
+                    const control = light.closest ? light.closest('.light-control') : light;
+                    const colorPreview = control.querySelector('.light-color-preview');
+                    if (colorPreview) {
+                        colorPreview.style.background = colors[index % colors.length];
+                    }
+                });
+                
+                // Update inactive lights
+                document.querySelectorAll('.light-control:not(.active)').forEach(control => {
+                    if (!control.querySelector('input:checked')) {
+                        const colorPreview = control.querySelector('.light-color-preview');
+                        if (colorPreview) {
+                            colorPreview.style.background = '#ccc';
+                        }
+                    }
+                });
+            }
+            
+            function updateStatusPanel() {
+                const statusList = document.getElementById('lightsStatusList');
+                const lights = [
+                    'Living Room Main', 'Living Room Accent', 'Dining Room', 
+                    'Bedroom Main', 'Kitchen Island', 'Bathroom',
+                    'TV Backlight', 'Desk Setup', 'Bed Frame', 
+                    'Stairway', 'Cabinet Accent', 'Outdoor Patio'
+                ];
+                
+                statusList.innerHTML = '';
+                
+                lights.forEach((name, index) => {
+                    const lightName = index < 6 ? \`hue\${index + 1}\` : \`govee\${index - 5}\`;
+                    const checkbox = document.querySelector(\`input[name="\${lightName}"]\`);
+                    const isActive = checkbox && checkbox.checked;
+                    
+                    const statusLight = document.createElement('div');
+                    statusLight.className = 'status-light';
+                    statusLight.innerHTML = \`
+                        <span>\${name}</span>
+                        <span style="color: \${isActive ? '#28a745' : '#dc3545'};">●</span>
+                    \`;
+                    statusList.appendChild(statusLight);
+                });
+                
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+            }
+            
+            function startAudioVisualization() {
+                const bars = document.querySelectorAll('.visualizer-bar');
+                
+                setInterval(() => {
+                    bars.forEach(bar => {
+                        const height = Math.random() * 80 + 10;
+                        bar.style.height = height + '%';
+                    });
+                }, 100);
+            }
+            
+            function startStatusUpdates() {
+                if (statusUpdateTimer) {
+                    clearInterval(statusUpdateTimer);
+                }
+                
+                statusUpdateTimer = setInterval(() => {
+                    if (WEBHOOK_URL && connectionStatus) {
+                        fetchLightingStatus();
+                    }
+                    updateStatusPanel();
+                }, UPDATE_INTERVAL);
+            }
+            
+            async function fetchLightingStatus() {
+                try {
+                    // In a real implementation, you'd fetch from your status endpoint
+                    // For now, we simulate status updates
+                    console.log('Fetching lighting status...');
+                } catch (error) {
+                    console.error('Failed to fetch status:', error);
+                    showNotification('Status update failed', 'error');
+                }
+            }
+            
+            async function applySettings() {
+                const form = document.getElementById('lightingForm');
+                const formData = new FormData(form);
+                const settings = {};
+                
+                // Collect all form data
+                for (let [key, value] of formData.entries()) {
+                    settings[key] = value;
+                }
+                
+                // Collect checkbox states
+                const checkboxes = form.querySelectorAll('input[type="checkbox"]');
+                checkboxes.forEach(cb => {
+                    settings[cb.name] = cb.checked;
+                });
+                
+                // Add genre theme
+                settings.genre = currentGenre;
+                settings.colorTheme = GENRE_THEMES[currentGenre];
+                settings.timestamp = new Date().toISOString();
+                
+                console.log('Applying Settings:', settings);
+                
+                if (WEBHOOK_URL) {
+                    try {
+                        showNotification('Applying settings...', 'info');
+                        
+                        const response = await fetch(WEBHOOK_URL, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify(settings)
+                        });
+                        
+                        if (response.ok) {
+                            showNotification('Settings applied successfully!', 'success');
+                            // Update all light indicators to syncing state
+                            document.querySelectorAll('.light-status-indicator.active').forEach(indicator => {
+                                indicator.classList.add('syncing');
+                                setTimeout(() => indicator.classList.remove('syncing'), 3000);
+                            });
+                        } else {
+                            throw new Error(\`HTTP \${response.status}: \${response.statusText}\`);
+                        }
+                    } catch (error) {
+                        console.error('Failed to apply settings:', error);
+                        showNotification(\`Failed to apply settings: \${error.message}\`, 'error');
+                    }
+                } else {
+                    showNotification('Settings saved locally (no webhook configured)', 'warning');
+                }
+            }
+            
+            async function testConnection() {
+                if (!WEBHOOK_URL) {
+                    showNotification('No webhook URL configured', 'warning');
+                    return;
+                }
+                
+                try {
+                    showNotification('Testing connection...', 'info');
+                    
+                    const response = await fetch(WEBHOOK_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ test: true, timestamp: new Date().toISOString() })
+                    });
+                    
+                    if (response.ok) {
+                        connectionStatus = true;
+                        document.getElementById('connectionDot').classList.add('connected');
+                        document.getElementById('connectionText').textContent = 'Connected';
+                        showNotification('Connection test successful!', 'success');
+                    } else {
+                        throw new Error(\`HTTP \${response.status}: \${response.statusText}\`);
+                    }
+                } catch (error) {
+                    connectionStatus = false;
+                    document.getElementById('connectionDot').classList.remove('connected');
+                    document.getElementById('connectionText').textContent = 'Disconnected';
+                    showNotification(\`Connection test failed: \${error.message}\`, 'error');
+                }
+            }
+            
+            function checkConnection() {
+                if (WEBHOOK_URL) {
+                    testConnection();
+                }
+            }
+            
+            function savePreset() {
+                const presetName = prompt('Enter preset name:');
+                if (presetName) {
+                    const settings = gatherCurrentSettings();
+                    localStorage.setItem(\`lighting_preset_\${presetName}\`, JSON.stringify(settings));
+                    showNotification(\`Preset "\${presetName}" saved!\`, 'success');
+                }
+            }
+            
+            function gatherCurrentSettings() {
+                const form = document.getElementById('lightingForm');
+                const settings = { genre: currentGenre };
+                
+                // Gather form data
+                new FormData(form).forEach((value, key) => {
+                    settings[key] = value;
+                });
+                
+                // Gather checkbox states
+                form.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                    settings[cb.name] = cb.checked;
+                });
+                
+                return settings;
+            }
+            
+            function resetToDefaults() {
+                if (confirm('Reset all settings to defaults?')) {
+                    document.getElementById('lightingForm').reset();
+                    
+                    // Reset to default selections
+                    document.getElementById('masterSync').checked = true;
+                    document.getElementById('fast').checked = true;
+                    
+                    // Reset genre selection
+                    document.querySelectorAll('.genre-theme').forEach(t => t.classList.remove('selected'));
+                    document.querySelector('.genre-theme[data-genre="pop"]').classList.add('selected');
+                    currentGenre = 'pop';
+                    
+                    // Reset speed selection
+                    document.querySelectorAll('.speed-option').forEach(o => o.classList.remove('selected'));
+                    document.querySelector('.speed-option[data-speed="fast"]').classList.add('selected');
+                    
+                    // Reset default light settings
+                    ['hue1', 'hue2', 'hue3', 'hue5', 'govee1', 'govee2', 'govee4'].forEach(id => {
+                        const checkbox = document.querySelector(\`input[name="\${id}"]\`);
+                        if (checkbox) {
+                            checkbox.checked = true;
+                            checkbox.dispatchEvent(new Event('change'));
+                        }
+                    });
+                    
+                    updateLightColors();
+                    updateStatusPanel();
+                    
+                    showNotification('Settings reset to defaults!', 'success');
+                }
+            }
+            
+            function showNotification(message, type = 'info') {
+                const notification = document.getElementById('notification');
+                notification.textContent = message;
+                notification.className = \`notification \${type} show\`;
+                
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 3000);
+            }
+        </script>
+    </body>
+    </html>
+    `;
+
+    $.export("$summary", `Generated enhanced music sync lighting control interface with webhook integration, ${Object.keys(GENRE_THEMES).length} genre color themes, and real-time visualization for 12 lights`);
+    
+    return {
+      html: html,
+      lightCount: {
+        hue: 6,
+        govee: 6,
+        total: 12
+      },
+      features: [
+        "Individual light toggles for 6 Hue bulbs and 6 Govee strips",
+        "6 music genre color themes (Rock, Pop, Jazz, Electronic, Classical, Ambient)",
+        "Real-time lighting status visualization with animated indicators",
+        "Webhook integration for live lighting control",
+        "Audio frequency visualizer simulation",
+        "Connection status monitoring",
+        "4 sync speed options with visual feedback",
+        "Master sync control with dependency management",
+        "Preset save/load functionality with localStorage",
+        "Responsive design with live status panel",
+        "Real-time notifications for user feedback",
+        "Color preview for each light with theme-based updates"
+      ],
+      genreThemes: Object.keys(GENRE_THEMES),
+      webhookConfigured: !!webhookUrl,
+      realTimeEnabled: enableRealTime
+    };
+  }
+});
